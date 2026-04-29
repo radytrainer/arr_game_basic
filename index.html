@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Python Array Train Game</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Fira+Code:wght@400;600&display=swap');
+        
+        body {
+            background-color: #f0f9ff;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        .code-font {
+            font-family: 'Fira Code', monospace;
+        }
+
+        .train-container {
+            display: flex;
+            align-items: flex-end;
+            padding: 40px;
+            overflow-x: auto;
+            min-height: 300px;
+            gap: 10px;
+            scrollbar-width: thin;
+        }
+
+        .engine {
+            width: 120px;
+            height: 100px;
+            background: #ef4444;
+            border-radius: 20px 40px 10px 10px;
+            position: relative;
+            flex-shrink: 0;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        .engine::before {
+            content: '';
+            position: absolute;
+            top: -20px;
+            left: 20px;
+            width: 30px;
+            height: 30px;
+            background: #333;
+            border-radius: 5px;
+        }
+
+        .carriage {
+            width: 100px;
+            height: 80px;
+            background: #3b82f6;
+            border-radius: 10px;
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            transition: all 0.3s cubic-bezier(0.175, 0.885, 0.32, 1.275);
+            flex-shrink: 0;
+            cursor: pointer;
+            border: 4px solid transparent;
+        }
+
+        .carriage.active {
+            border-color: #facc15;
+            transform: translateY(-20px);
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+        }
+
+        .carriage-index {
+            position: absolute;
+            top: -30px;
+            font-weight: bold;
+            color: #1e40af;
+            font-family: 'Fira Code', monospace;
+        }
+
+        .carriage-content {
+            color: white;
+            font-weight: bold;
+            font-size: 1.2rem;
+            text-align: center;
+            word-break: break-all;
+            padding: 0 5px;
+        }
+
+        .wheel {
+            width: 25px;
+            height: 25px;
+            background: #333;
+            border-radius: 50%;
+            position: absolute;
+            bottom: -12px;
+        }
+
+        .wheel-left { left: 10px; }
+        .wheel-right { right: 10px; }
+
+        .smoke {
+            position: absolute;
+            top: -40px;
+            left: 25px;
+            width: 20px;
+            height: 20px;
+            background: rgba(100, 100, 100, 0.4);
+            border-radius: 50%;
+            animation: rise 2s infinite;
+            opacity: 0;
+        }
+
+        @keyframes rise {
+            0% { transform: translateY(0) scale(1); opacity: 0; }
+            50% { opacity: 0.8; }
+            100% { transform: translateY(-50px) scale(2); opacity: 0; }
+        }
+
+        .connector {
+            width: 15px;
+            height: 8px;
+            background: #666;
+            margin-bottom: 20px;
+            flex-shrink: 0;
+        }
+
+        .bounce {
+            animation: bounce 0.5s ease;
+        }
+
+        @keyframes bounce {
+            0%, 100% { transform: scale(1); }
+            50% { transform: scale(1.1); }
+        }
+    </style>
+</head>
+<body class="p-4 md:p-8">
+
+    <div class="max-w-5xl mx-auto">
+        <!-- Header -->
+        <header class="text-center mb-8">
+            <h1 class="text-4xl font-extrabold text-blue-900 mb-2"> 🚂 The Python Express</h1>
+            <p class="text-blue-600">Learn Python Arrays (Lists) by managing your own train!</p>
+        </header>
+
+        <!-- Main Game Area -->
+        <div class="bg-white rounded-3xl shadow-xl p-6 mb-8 overflow-hidden">
+            <div id="trainTrack" class="train-container">
+                <!-- Engine -->
+                <div class="engine">
+                    <div class="smoke"></div>
+                    <div class="smoke" style="animation-delay: 0.7s"></div>
+                    <span class="text-white font-bold">Python</span>
+                    <div class="wheel wheel-left"></div>
+                    <div class="wheel wheel-right"></div>
+                </div>
+                <!-- Carriages will appear here -->
+                <div id="carriages" class="flex items-end gap-0"></div>
+            </div>
+
+            <!-- Empty State Message -->
+            <div id="emptyMsg" class="hidden text-center py-10 text-gray-400 italic">
+                The train is empty! Add some carriages below.
+            </div>
+        </div>
+
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-8">
+            <!-- Controls -->
+            <div class="bg-blue-50 p-6 rounded-2xl border-2 border-blue-100">
+                <h2 class="text-xl font-bold text-blue-800 mb-4 flex items-center">
+                    <span class="mr-2">🛠️</span> Train Controls
+                </h2>
+                
+                <div class="space-y-4">
+                    <!-- Append -->
+                    <div class="flex gap-2">
+                        <input type="text" id="appendInput" placeholder="New item..." class="flex-1 p-2 rounded-lg border border-blue-200 focus:outline-none focus:ring-2 focus:ring-blue-400">
+                        <button onclick="handleAppend()" class="bg-green-500 hover:bg-green-600 text-white px-4 py-2 rounded-lg font-bold transition whitespace-nowrap">.append()</button>
+                    </div>
+
+                    <!-- Pop Actions -->
+                    <div class="flex flex-col gap-2 p-3 bg-white rounded-xl border border-blue-100">
+                        <div class="flex items-center gap-2">
+                            <button onclick="handlePop()" class="bg-red-500 hover:bg-red-600 text-white px-4 py-2 rounded-lg font-bold transition flex-1">.pop()</button>
+                            <span class="text-xs text-gray-400 font-bold uppercase">or</span>
+                            <div class="flex gap-1 flex-1">
+                                <input type="number" id="popIdx" placeholder="Index" class="w-20 p-2 rounded-lg border border-red-200 focus:outline-none focus:ring-2 focus:ring-red-400">
+                                <button onclick="handlePopIndex()" class="bg-red-600 hover:bg-red-700 text-white px-3 py-2 rounded-lg font-bold transition text-sm">.pop(i)</button>
+                            </div>
+                        </div>
+                        <p class="text-[10px] text-gray-400 italic">Pop with no index removes the last item. Pop with an index removes that specific item.</p>
+                    </div>
+
+                    <hr class="border-blue-100">
+
+                    <!-- Replace -->
+                    <div class="grid grid-cols-3 gap-2">
+                        <input type="number" id="replaceIdx" placeholder="Index" class="p-2 rounded-lg border border-blue-200 focus:outline-none focus:ring-2 focus:ring-blue-400">
+                        <input type="text" id="replaceVal" placeholder="New value" class="p-2 rounded-lg border border-blue-200 focus:outline-none focus:ring-2 focus:ring-blue-400">
+                        <button onclick="handleReplace()" class="bg-blue-500 hover:bg-blue-600 text-white px-2 py-2 rounded-lg font-bold transition text-sm">Replace [i]</button>
+                    </div>
+
+                    <!-- Access -->
+                    <div class="flex gap-2">
+                        <input type="number" id="accessIdx" placeholder="Index to access" class="flex-1 p-2 rounded-lg border border-blue-200 focus:outline-none focus:ring-2 focus:ring-blue-400">
+                        <button onclick="handleAccess()" class="bg-yellow-500 hover:bg-yellow-600 text-white px-4 py-2 rounded-lg font-bold transition">Get train[i]</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Code & Logic -->
+            <div class="bg-slate-900 p-6 rounded-2xl shadow-lg">
+                <h2 class="text-xl font-bold text-blue-300 mb-4 flex items-center">
+                    <span class="mr-2">💻</span> Python Terminal
+                </h2>
+                <div class="code-font text-sm md:text-base space-y-2">
+                    <p class="text-gray-500"># Current Array State</p>
+                    <p class="text-blue-400">train = <span id="codeArray" class="text-yellow-400">[]</span></p>
+                    <div id="lastActionContainer" class="mt-6 pt-4 border-t border-slate-700 hidden">
+                        <p class="text-gray-500"># Last Action</p>
+                        <p id="lastActionCode" class="text-green-400"></p>
+                    </div>
+                    <div id="outputContainer" class="mt-4 p-3 bg-slate-800 rounded border border-slate-700 hidden">
+                        <p class="text-gray-400 text-xs uppercase mb-1">Output</p>
+                        <p id="terminalOutput" class="text-white"></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Explainer -->
+        <div class="mt-8 bg-white p-6 rounded-2xl border border-gray-200 shadow-sm">
+            <h3 class="font-bold text-gray-800 mb-2">Understanding .pop()</h3>
+            <ul class="text-gray-600 space-y-2 list-disc ml-5">
+                <li><strong>pop():</strong> Removes the carriage at the very end.</li>
+                <li><strong>pop(index):</strong> Removes a carriage at a specific position. The carriages behind it move forward to fill the gap!</li>
+                <li><strong>Return Value:</strong> Both methods return (give back) the item that was removed.</li>
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        let train = ["Apple", "Banana", "Cherry"];
+        let activeIndex = -1;
+
+        const carriageContainer = document.getElementById('carriages');
+        const codeArrayDisplay = document.getElementById('codeArray');
+        const lastActionContainer = document.getElementById('lastActionContainer');
+        const lastActionCode = document.getElementById('lastActionCode');
+        const outputContainer = document.getElementById('outputContainer');
+        const terminalOutput = document.getElementById('terminalOutput');
+        const emptyMsg = document.getElementById('emptyMsg');
+
+        function updateUI() {
+            // Render carriages
+            carriageContainer.innerHTML = '';
+            
+            if (train.length === 0) {
+                emptyMsg.classList.remove('hidden');
+            } else {
+                emptyMsg.classList.add('hidden');
+                train.forEach((item, index) => {
+                    // Add connector if not the first
+                    const connector = document.createElement('div');
+                    connector.className = 'connector';
+                    carriageContainer.appendChild(connector);
+
+                    // Create carriage
+                    const carriage = document.createElement('div');
+                    carriage.className = `carriage ${activeIndex === index ? 'active' : ''}`;
+                    carriage.onclick = () => highlightCarriage(index);
+                    
+                    carriage.innerHTML = `
+                        <div class="carriage-index">[${index}]</div>
+                        <div class="carriage-content">${item}</div>
+                        <div class="wheel wheel-left"></div>
+                        <div class="wheel wheel-right"></div>
+                    `;
+                    
+                    carriageContainer.appendChild(carriage);
+                });
+            }
+
+            // Update code display
+            codeArrayDisplay.innerText = JSON.stringify(train).replace(/"/g, "'");
+            
+            // Scroll logic
+            const track = document.getElementById('trainTrack');
+            // Allow smooth scrolling if we just added
+        }
+
+        function showAction(code, output = null) {
+            lastActionContainer.classList.remove('hidden');
+            lastActionCode.innerText = code;
+            
+            if (output !== null) {
+                outputContainer.classList.remove('hidden');
+                terminalOutput.innerText = output;
+            } else {
+                outputContainer.classList.add('hidden');
+            }
+        }
+
+        function handleAppend() {
+            const val = document.getElementById('appendInput').value || "New Item";
+            train.push(val);
+            document.getElementById('appendInput').value = '';
+            activeIndex = -1;
+            updateUI();
+            showAction(`train.append('${val}')`);
+            
+            const track = document.getElementById('trainTrack');
+            track.scrollTo({ left: track.scrollWidth, behavior: 'smooth' });
+        }
+
+        function handlePop() {
+            if (train.length === 0) {
+                showAction(`# Error: Cannot pop from empty list!`);
+                return;
+            }
+            const popped = train.pop();
+            activeIndex = -1;
+            updateUI();
+            showAction(`train.pop()`, `Returns: '${popped}'`);
+        }
+
+        function handlePopIndex() {
+            const idxInput = document.getElementById('popIdx');
+            const idx = parseInt(idxInput.value);
+            
+            if (isNaN(idx) || idx < 0 || idx >= train.length) {
+                showAction(`# IndexError: pop index out of range`);
+                return;
+            }
+
+            const popped = train.splice(idx, 1);
+            activeIndex = -1;
+            updateUI();
+            showAction(`train.pop(${idx})`, `Returns: '${popped}'`);
+            idxInput.value = '';
+        }
+
+        function handleReplace() {
+            const idx = parseInt(document.getElementById('replaceIdx').value);
+            const val = document.getElementById('replaceVal').value;
+
+            if (isNaN(idx) || idx < 0 || idx >= train.length) {
+                showAction(`# Error: Index ${idx} out of range!`);
+                return;
+            }
+
+            train[idx] = val || "Empty";
+            activeIndex = idx;
+            updateUI();
+            showAction(`train[${idx}] = '${val}'`);
+            document.getElementById('replaceIdx').value = '';
+            document.getElementById('replaceVal').value = '';
+        }
+
+        function handleAccess() {
+            const idx = parseInt(document.getElementById('accessIdx').value);
+            
+            if (isNaN(idx) || idx < 0 || idx >= train.length) {
+                showAction(`# Error: Index ${idx} out of range!`);
+                activeIndex = -1;
+                updateUI();
+                return;
+            }
+
+            activeIndex = idx;
+            updateUI();
+            showAction(`print(train[${idx}])`, `'${train[idx]}'`);
+            document.getElementById('accessIdx').value = '';
+        }
+
+        function highlightCarriage(index) {
+            activeIndex = index;
+            updateUI();
+            showAction(`print(train[${index}])`, `'${train[index]}'`);
+        }
+
+        // Initialize
+        window.onload = updateUI;
+    </script>
+</body>
+</html>
